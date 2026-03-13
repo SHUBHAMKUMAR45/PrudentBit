@@ -78,12 +78,26 @@ export async function GET(request: NextRequest) {
     const offset = (page - 1) * limit;
     const paginated = data.slice(offset, offset + limit);
 
+    // --- Statistics (for the entire loaded dataset, and specifically common ones) ---
+    const allData = loadData();
+    const stats = {
+      total: allData.length,
+      conditions: {
+        fever: allData.filter(p => p.medical_issue === 'fever').length,
+        headache: allData.filter(p => p.medical_issue === 'headache').length,
+        'sore throat': allData.filter(p => p.medical_issue === 'sore throat').length,
+        sinusitis: allData.filter(p => p.medical_issue === 'sinusitis').length,
+        'allergic reaction': allData.filter(p => p.medical_issue === 'allergic reaction').length,
+      }
+    };
+
     return NextResponse.json({
       data: paginated,
       total,
       page,
       limit,
       totalPages,
+      stats,
     });
   } catch (error) {
     console.error("API Error:", error);

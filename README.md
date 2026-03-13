@@ -154,15 +154,3 @@ All leaf components (`PatientCard`, `PatientRow`, `Toolbar`, `Pagination`, `Stat
 ### 5. Shared type utilities
 `src/app/types/patient.ts` exports not just interfaces but also helper functions (`getIssueColors`, `getAvatarColor`, `getInitials`) and constants (`MEDICAL_ISSUES`, `ISSUE_COLORS`). This avoids duplication across card and table components.
 
----
-
-## Deployment
-
-```bash
-# Vercel (recommended)
-npx vercel
-
-# Or connect GitHub repo to vercel.com for CI/CD
-```
-
-The app is a standard Next.js project — no special environment variables needed.

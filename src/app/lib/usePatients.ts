@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import type {
   Patient,
   PatientsApiResponse,
+  PatientStats,
   SortField,
   SortOrder,
 } from "@/app/types/patient";
@@ -43,6 +44,7 @@ export interface UsePatientsReturn {
   // Utilities
   clearFilters: () => void;
   hasActiveFilters: boolean;
+  stats: PatientStats | null;
 }
 
 /**
@@ -61,6 +63,7 @@ export function usePatients({ initialLimit = 12 }: UsePatientsOptions = {}): Use
   const [limit, setLimit] = useState(initialLimit);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [stats, setStats] = useState<PatientStats | null>(null);
 
   // Raw search input (shown in the input field)
   const [search, setSearchRaw] = useState("");
@@ -172,6 +175,7 @@ export function usePatients({ initialLimit = 12 }: UsePatientsOptions = {}): Use
         setPatients(json.data);
         setTotal(json.total);
         setTotalPages(json.totalPages);
+        if (json.stats) setStats(json.stats);
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
           setError((err as Error).message || "An unexpected error occurred");
@@ -212,5 +216,6 @@ export function usePatients({ initialLimit = 12 }: UsePatientsOptions = {}): Use
     setLimit,
     clearFilters,
     hasActiveFilters,
+    stats,
   };
 }

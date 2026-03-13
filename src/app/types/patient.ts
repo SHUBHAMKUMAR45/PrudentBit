@@ -15,6 +15,11 @@ export interface Patient {
   medical_issue: string;
 }
 
+export interface PatientStats {
+  total: number;
+  conditions: Record<string, number>;
+}
+
 export type SortField = "patient_name" | "age" | "medical_issue" | "patient_id";
 export type SortOrder = "asc" | "desc";
 export type ViewMode = "card" | "row";
@@ -25,6 +30,7 @@ export interface PatientsApiResponse {
   page: number;
   limit: number;
   totalPages: number;
+  stats?: PatientStats;
 }
 
 export const MEDICAL_ISSUES = [
@@ -42,22 +48,22 @@ export const MEDICAL_ISSUES = [
 
 export type MedicalIssue = (typeof MEDICAL_ISSUES)[number] | "";
 
-/** Issue → Tailwind badge color classes */
-export const ISSUE_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
-  fever:               { bg: "bg-red-50",     text: "text-red-700",    dot: "bg-red-400" },
-  headache:            { bg: "bg-orange-50",  text: "text-orange-700", dot: "bg-orange-400" },
-  "sore throat":       { bg: "bg-yellow-50",  text: "text-yellow-700", dot: "bg-yellow-400" },
-  rash:                { bg: "bg-pink-50",    text: "text-pink-700",   dot: "bg-pink-400" },
-  "ear infection":     { bg: "bg-purple-50",  text: "text-purple-700", dot: "bg-purple-400" },
-  sinusitis:           { bg: "bg-blue-50",    text: "text-blue-700",   dot: "bg-blue-400" },
-  "stomach ache":      { bg: "bg-green-50",   text: "text-green-700",  dot: "bg-green-400" },
-  "broken arm":        { bg: "bg-slate-50",   text: "text-slate-700",  dot: "bg-slate-400" },
-  "sprained ankle":    { bg: "bg-teal-50",    text: "text-teal-700",   dot: "bg-teal-400" },
-  "allergic reaction": { bg: "bg-amber-50",   text: "text-amber-700",  dot: "bg-amber-400" },
+/** Issue → badge style classes (matches Figma palette) */
+export const ISSUE_COLORS: Record<string, { bg: string; text: string; border: string }> = {
+  fever:               { bg: "bg-red-100",     text: "text-red-700",    border: "border-red-200" },
+  headache:            { bg: "bg-orange-100",  text: "text-orange-700", border: "border-orange-200" },
+  "sore throat":       { bg: "bg-yellow-100",  text: "text-yellow-800", border: "border-yellow-200" },
+  rash:                { bg: "bg-pink-100",    text: "text-pink-700",   border: "border-pink-200" },
+  "ear infection":     { bg: "bg-cyan-100",    text: "text-cyan-800",   border: "border-cyan-200" },
+  sinusitis:           { bg: "bg-gray-100",    text: "text-gray-700",   border: "border-gray-200" },
+  "stomach ache":      { bg: "bg-green-100",   text: "text-green-800",  border: "border-green-200" },
+  "broken arm":        { bg: "bg-slate-100",   text: "text-slate-700",  border: "border-slate-200" },
+  "sprained ankle":    { bg: "bg-teal-100",    text: "text-teal-800",   border: "border-teal-200" },
+  "allergic reaction": { bg: "bg-amber-100",   text: "text-amber-800",  border: "border-amber-200" },
 };
 
 export function getIssueColors(issue: string) {
-  return ISSUE_COLORS[issue.toLowerCase()] ?? { bg: "bg-indigo-50", text: "text-indigo-700", dot: "bg-indigo-400" };
+  return ISSUE_COLORS[issue.toLowerCase()] ?? { bg: "bg-indigo-100", text: "text-indigo-700", border: "border-indigo-200" };
 }
 
 export const AVATAR_COLORS = [

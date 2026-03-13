@@ -2,7 +2,7 @@
 "use client";
 
 import React, { memo, useMemo } from "react";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface PaginationProps {
   page: number;
@@ -14,92 +14,93 @@ interface PaginationProps {
 }
 
 /**
- * Pagination bar with first/prev/page numbers/next/last navigation.
- * Includes a per-page selector. Page number list is memoized.
+ * Generates page numbers with ellipsis for large page counts.
+ * Always shows: first page, last page, current ±1, and ellipsis as needed.
+ */
+function getPageNumbers(current: number, total: number): (number | "...")[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: (number | "...")[] = [];
+  const delta = 1; // pages around current
+
+  const left = Math.max(2, current - delta);
+  const right = Math.min(total - 1, current + delta);
+
+  pages.push(1);
+  if (left > 2) pages.push("...");
+  for (let i = left; i <= right; i++) pages.push(i);
+  if (right < total - 1) pages.push("...");
+  pages.push(total);
+
+  return pages;
+}
+
+/**
+ * Pagination component matching the Figma design:
+ * < Previous  [1]  [02]  [03]  [04]  [05]  [06]  [07]  Next >
+ * Active page shown as filled blue circle.
  */
 const Pagination = memo(function Pagination({
-  page, totalPages, total, limit, onPageChange, onLimitChange,
+  page,
+  totalPages,
+  onPageChange,
 }: PaginationProps) {
-  const from = total === 0 ? 0 : (page - 1) * limit + 1;
-  const to = Math.min(page * limit, total);
+  const pageNumbers = useMemo(() => getPageNumbers(page, totalPages), [page, totalPages]);
 
-  /** Memoized page number array with ellipsis for large ranges */
-  const pageNumbers = useMemo((): (number | "…")[] => {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
-
-    const pages: (number | "…")[] = [1];
-    if (page > 3) pages.push("…");
-    for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) {
-      pages.push(i);
-    }
-    if (page < totalPages - 2) pages.push("…");
-    pages.push(totalPages);
-    return pages;
-  }, [page, totalPages]);
-
-  const btnBase = "inline-flex items-center justify-center rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-blue-500";
+  if (totalPages <= 1) return null;
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-      {/* Left: showing info + per-page */}
-      <div className="flex items-center gap-3 text-sm text-gray-500">
-        <span>
-          Showing{" "}
-          <span className="font-semibold text-gray-700">{from}–{to}</span>
-          {" "}of{" "}
-          <span className="font-semibold text-gray-700">{total.toLocaleString()}</span>
-        </span>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-gray-400">Per page:</span>
-          <select
-            value={limit}
-            onChange={(e) => { onLimitChange(Number(e.target.value)); onPageChange(1); }}
-            className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+    <nav className="flex items-center gap-1" aria-label="Pagination">
+      {/* Previous button */}
+      <button
+        onClick={() => onPageChange(page - 1)}
+        disabled={page <= 1}
+        className={`flex items-center gap-1 px-3 py-1.5 text-sm rounded-md transition-colors ${
+          page <= 1
+            ? "text-gray-300 cursor-not-allowed"
+            : "text-gray-600 hover:bg-gray-100"
+        }`}
+      >
+        <ChevronLeft size={14} />
+        Previous
+      </button>
+
+      {/* Page numbers */}
+      {pageNumbers.map((p, idx) =>
+        p === "..." ? (
+          <span key={`ellipsis-${idx}`} className="px-2 py-1.5 text-sm text-gray-400 select-none">
+            ...
+          </span>
+        ) : (
+          <button
+            key={p}
+            onClick={() => onPageChange(p as number)}
+            className={`min-w-[32px] h-8 px-2 text-sm rounded-full font-medium transition-colors ${
+              p === page
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-gray-600 hover:bg-gray-100"
+            }`}
           >
-            {[6, 12, 24, 48].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </div>
-      </div>
+            {String(p).padStart(2, "0")}
+          </button>
+        )
+      )}
 
-      {/* Right: page buttons */}
-      <div className="flex items-center gap-1">
-        <button onClick={() => onPageChange(1)} disabled={page === 1}
-          className={`${btnBase} p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-25 disabled:cursor-not-allowed`}>
-          <ChevronsLeft size={15} />
-        </button>
-        <button onClick={() => onPageChange(page - 1)} disabled={page === 1}
-          className={`${btnBase} p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-25 disabled:cursor-not-allowed`}>
-          <ChevronLeft size={15} />
-        </button>
-
-        {pageNumbers.map((num, idx) =>
-          num === "…" ? (
-            <span key={`e-${idx}`} className="px-1 text-gray-300 text-sm select-none">…</span>
-          ) : (
-            <button
-              key={num}
-              onClick={() => onPageChange(num as number)}
-              className={`${btnBase} min-w-[32px] h-8 px-2 text-sm font-medium ${
-                page === num
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-              }`}
-            >
-              {num}
-            </button>
-          )
-        )}
-
-        <button onClick={() => onPageChange(page + 1)} disabled={page === totalPages}
-          className={`${btnBase} p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-25 disabled:cursor-not-allowed`}>
-          <ChevronRight size={15} />
-        </button>
-        <button onClick={() => onPageChange(totalPages)} disabled={page === totalPages}
-          className={`${btnBase} p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-25 disabled:cursor-not-allowed`}>
-          <ChevronsRight size={15} />
-        </button>
-      </div>
-    </div>
+      {/* Next button */}
+      <button
+        onClick={() => onPageChange(page + 1)}
+        disabled={page >= totalPages}
+        className={`flex items-center gap-1 px-3 py-1.5 text-sm rounded-md transition-colors ${
+          page >= totalPages
+            ? "text-gray-300 cursor-not-allowed"
+            : "text-gray-600 hover:bg-gray-100"
+        }`}
+      >
+        Next
+        <ChevronRight size={14} />
+      </button>
+    </nav>
   );
 });
 

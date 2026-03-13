@@ -1,40 +1,34 @@
 // src/app/components/Toolbar.tsx
 "use client";
 
-import React, { memo } from "react";
-import { Search, LayoutGrid, List, X, ChevronDown } from "lucide-react";
-import type { SortField, SortOrder, ViewMode } from "@/app/types/patient";
+import React, { memo, useState, useRef, useEffect } from "react";
+import { Search, X, ChevronDown, Filter, Download } from "lucide-react";
+import type { SortField, SortOrder } from "@/app/types/patient";
 import { MEDICAL_ISSUES } from "@/app/types/patient";
 
 interface ToolbarProps {
-  // Search
   search: string;
   onSearch: (val: string) => void;
-  // Filters
   medicalIssue: string;
   onMedicalIssue: (val: string) => void;
   minAge: string;
   onMinAge: (val: string) => void;
   maxAge: string;
   onMaxAge: (val: string) => void;
-  // Sort
   sortField: SortField;
   sortOrder: SortOrder;
   onSortField: (val: SortField) => void;
   onSortOrder: (val: SortOrder) => void;
-  // View
-  viewMode: ViewMode;
-  onViewMode: (val: ViewMode) => void;
-  // Stats
   total: number;
   hasActiveFilters: boolean;
   onClearFilters: () => void;
 }
 
 /**
- * Toolbar component: search, two explicit filters (condition + age range),
- * sort controls, and card/table view toggle.
- * Memoized to avoid re-renders from parent state unrelated to toolbar props.
+ * Toolbar matching the Figma design:
+ * Row 1: Search (full width) + filter icon | Sort by: [field] [order]
+ * Row 2: Active filter chips with × remove button
+ * Row 3 (right): PDF download button
  */
 const Toolbar = memo(function Toolbar({
   search, onSearch,
@@ -42,131 +36,206 @@ const Toolbar = memo(function Toolbar({
   minAge, onMinAge,
   maxAge, onMaxAge,
   sortField, sortOrder, onSortField, onSortOrder,
-  viewMode, onViewMode,
-  total, hasActiveFilters, onClearFilters,
+  hasActiveFilters, onClearFilters,
 }: ToolbarProps) {
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterRef = useRef<HTMLDivElement>(null);
+
+  // Close filter panel when clicking outside
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
+        setFilterOpen(false);
+      }
+    }
+    if (filterOpen) document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [filterOpen]);
+
+  /** Build filter chips from active filters */
+  const filterChips: { label: string; onRemove: () => void }[] = [];
+  if (search) filterChips.push({ label: `Search: "${search}"`, onRemove: () => onSearch("") });
+  if (medicalIssue) filterChips.push({
+    label: medicalIssue.charAt(0).toUpperCase() + medicalIssue.slice(1),
+    onRemove: () => onMedicalIssue(""),
+  });
+  if (minAge) filterChips.push({ label: `Min age: ${minAge}`, onRemove: () => onMinAge("") });
+  if (maxAge) filterChips.push({ label: `Max age: ${maxAge}`, onRemove: () => onMaxAge("") });
+
+  const SORT_FIELDS: { value: SortField; label: string }[] = [
+    { value: "patient_name", label: "Name" },
+    { value: "age", label: "Age" },
+    { value: "medical_issue", label: "Condition" },
+    { value: "patient_id", label: "ID" },
+  ];
+
   return (
-    <div className="space-y-3">
-      {/* Row 1: Search + View toggle */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
+    <div className="pt-3 space-y-3">
+
+      {/* Row 1: Search bar + Sort controls */}
+      <div className="flex items-center gap-3">
+
+        {/* Search input with filter icon */}
+        <div className="relative flex-1" ref={filterRef}>
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => onSearch(e.target.value)}
-            placeholder="Search patients by name or email…"
-            className="w-full pl-9 pr-9 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-300 transition"
+            placeholder="Search"
+            className="w-full pl-9 pr-10 py-2 text-sm border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-400"
           />
-          {search && (
-            <button onClick={() => onSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-500 transition-colors">
-              <X size={13} />
-            </button>
+          {/* Filter icon button */}
+          <button
+            onClick={() => setFilterOpen((o) => !o)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-500 transition-colors"
+            title="Toggle filters"
+          >
+            <Filter size={15} />
+          </button>
+
+          {/* Filter dropdown panel */}
+          {filterOpen && (
+            <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-30 p-4 space-y-3">
+              {/* Medical condition filter */}
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Medical Condition</label>
+                <div className="relative">
+                  <select
+                    value={medicalIssue}
+                    onChange={(e) => { onMedicalIssue(e.target.value); }}
+                    className="w-full appearance-none pl-3 pr-7 py-2 text-sm border border-gray-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">All Conditions</option>
+                    {MEDICAL_ISSUES.map((issue) => (
+                      <option key={issue} value={issue}>
+                        {issue.charAt(0).toUpperCase() + issue.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                </div>
+              </div>
+
+              {/* Age range filter */}
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Age Range</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={minAge}
+                    onChange={(e) => onMinAge(e.target.value)}
+                    placeholder="Min"
+                    min={0} max={120}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <span className="text-gray-400 text-xs">–</span>
+                  <input
+                    type="number"
+                    value={maxAge}
+                    onChange={(e) => onMaxAge(e.target.value)}
+                    placeholder="Max"
+                    min={0} max={120}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  onClick={() => { onClearFilters(); setFilterOpen(false); }}
+                  className="text-xs text-gray-500 hover:text-gray-700 px-3 py-1.5 rounded border border-gray-200 hover:border-gray-300 transition"
+                >
+                  Clear all
+                </button>
+                <button
+                  onClick={() => setFilterOpen(false)}
+                  className="text-xs text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded transition"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
-        {/* View mode toggle */}
-        <div className="flex items-center bg-gray-100 rounded-xl p-1 gap-0.5 flex-shrink-0">
-          <button
-            onClick={() => onViewMode("card")}
-            title="Card view"
-            className={`p-2 rounded-lg transition-all ${viewMode === "card" ? "bg-white text-blue-600 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}
-          >
-            <LayoutGrid size={15} />
-          </button>
-          <button
-            onClick={() => onViewMode("row")}
-            title="Table view"
-            className={`p-2 rounded-lg transition-all ${viewMode === "row" ? "bg-white text-blue-600 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}
-          >
-            <List size={15} />
-          </button>
+        {/* Sort controls */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className="text-sm text-gray-500 font-medium whitespace-nowrap">Sort by:</span>
+
+          {/* Sort field dropdown */}
+          <div className="relative">
+            <select
+              value={sortField}
+              onChange={(e) => onSortField(e.target.value as SortField)}
+              className="appearance-none pl-3 pr-7 py-2 text-sm border border-gray-300 rounded-md bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            >
+              {SORT_FIELDS.map((f) => (
+                <option key={f.value} value={f.value}>{f.label}</option>
+              ))}
+            </select>
+            {/* Up/Down arrow icon matching Figma */}
+            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none flex flex-col leading-none" style={{ fontSize: 8, lineHeight: "6px" }}>
+              <span>▲</span>
+              <span>▼</span>
+            </span>
+          </div>
+
+          {/* Sort order dropdown */}
+          <div className="relative">
+            <select
+              value={sortOrder}
+              onChange={(e) => onSortOrder(e.target.value as SortOrder)}
+              className="appearance-none pl-3 pr-7 py-2 text-sm border border-gray-300 rounded-md bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            >
+              <option value="asc">Asc</option>
+              <option value="desc">Desc</option>
+            </select>
+            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none flex flex-col leading-none" style={{ fontSize: 8, lineHeight: "6px" }}>
+              <span>▲</span>
+              <span>▼</span>
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Row 2: Filters + Sort */}
-      <div className="flex items-center gap-2 flex-wrap">
-        {/* Filter 1: Medical Condition */}
-        <div className="relative">
-          <select
-            value={medicalIssue}
-            onChange={(e) => onMedicalIssue(e.target.value)}
-            className={`appearance-none pl-3 pr-7 py-2 text-sm border rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer ${medicalIssue ? "border-blue-300 text-blue-700 bg-blue-50" : "border-gray-200 text-gray-600"}`}
-          >
-            <option value="">All Conditions</option>
-            {MEDICAL_ISSUES.map((issue) => (
-              <option key={issue} value={issue}>
-                {issue.charAt(0).toUpperCase() + issue.slice(1)}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-        </div>
-
-        {/* Filter 2: Age Range */}
-        <div className="flex items-center gap-1.5 border border-gray-200 rounded-xl px-3 py-1.5 bg-white">
-          <span className="text-xs text-gray-400 font-medium whitespace-nowrap">Age:</span>
-          <input
-            type="number"
-            value={minAge}
-            onChange={(e) => onMinAge(e.target.value)}
-            placeholder="Min"
-            min={0}
-            max={120}
-            className="w-14 text-sm text-gray-700 focus:outline-none placeholder:text-gray-300 bg-transparent"
-          />
-          <span className="text-gray-300 text-xs">–</span>
-          <input
-            type="number"
-            value={maxAge}
-            onChange={(e) => onMaxAge(e.target.value)}
-            placeholder="Max"
-            min={0}
-            max={120}
-            className="w-14 text-sm text-gray-700 focus:outline-none placeholder:text-gray-300 bg-transparent"
-          />
-        </div>
-
-        {/* Sort field */}
-        <div className="relative">
-          <select
-            value={sortField}
-            onChange={(e) => onSortField(e.target.value as SortField)}
-            className="appearance-none pl-3 pr-7 py-2 text-sm border border-gray-200 rounded-xl bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer"
-          >
-            <option value="patient_id">Sort: ID</option>
-            <option value="patient_name">Sort: Name</option>
-            <option value="age">Sort: Age</option>
-            <option value="medical_issue">Sort: Condition</option>
-          </select>
-          <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-        </div>
-
-        {/* Sort order toggle */}
-        <button
-          onClick={() => onSortOrder(sortOrder === "asc" ? "desc" : "asc")}
-          className={`px-3 py-2 text-sm border rounded-xl transition-all font-medium whitespace-nowrap ${
-            sortOrder === "desc"
-              ? "bg-blue-50 border-blue-200 text-blue-600"
-              : "bg-white border-gray-200 text-gray-500 hover:border-gray-300"
-          }`}
-        >
-          {sortOrder === "asc" ? "↑ Asc" : "↓ Desc"}
-        </button>
-
-        {/* Active filter summary + clear */}
-        {hasActiveFilters && (
-          <div className="flex items-center gap-2 ml-auto">
-            <span className="text-xs text-gray-400">{total.toLocaleString()} results</span>
+      {/* Row 2: Active filter chips */}
+      {filterChips.length > 0 && (
+        <div className="flex items-center flex-wrap gap-2">
+          {filterChips.map((chip, idx) => (
+            <span
+              key={idx}
+              className="inline-flex items-center gap-1.5 px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full border border-gray-200"
+            >
+              {chip.label}
+              <button
+                onClick={chip.onRemove}
+                className="text-gray-400 hover:text-gray-700 transition-colors flex-shrink-0"
+              >
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+          {hasActiveFilters && (
             <button
               onClick={onClearFilters}
-              className="flex items-center gap-1 text-xs text-red-400 hover:text-red-600 transition-colors font-medium"
+              className="text-xs text-blue-500 hover:text-blue-700 font-medium ml-1"
             >
-              <X size={11} />
-              Clear
+              Clear all
             </button>
-          </div>
-        )}
+          )}
+        </div>
+      )}
+
+      {/* Row 3: PDF button (right aligned) */}
+      <div className="flex justify-end">
+        <button
+          className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 border border-gray-300 rounded px-3 py-1.5 hover:bg-gray-50 transition"
+          title="Download PDF"
+        >
+          <span className="font-medium">PDF</span>
+          <Download size={13} />
+        </button>
       </div>
     </div>
   );
